@@ -152,7 +152,7 @@ func askToolsWith(c *collector) []ai.AskTool {
 			},
 		},
 	}
-	return append(tools, catalogTools(c)...)
+	return append(append(tools, catalogTools(c)...), settingsTools(c)...)
 }
 
 // uiPayload is ui.view.ask / ui.action.ask / the job's payload.
@@ -247,7 +247,9 @@ func handleAskJob(e plugin.Event) (any, error) {
 	}
 	progress(10, "integration_ai.ask.thinking")
 	found := &collector{}
-	answer, err := svc.Ask(q, shopContext(), askToolsWith(found))
+	shop := shopContext()
+	shop.Extra = settingsGuidance
+	answer, err := svc.Ask(q, shop, askToolsWith(found))
 	if err != nil {
 		plugin.Logf("ai ask failed (%s): %v", ai.Kind(err), err)
 		k := failureKey(svc, err)
