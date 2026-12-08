@@ -31,3 +31,8 @@
 
 `go test ./...`, native `FakeHost` tests; `scripts/build.sh`, `validate.sh`, i18n guard. Not
 run against a real till, model or the live marketplace.
+
+## Merge with #26 (2026-12-08, orchestrator, tested locally)
+
+Pre-flight: gofmt, go vet (host + wasip1), go test, build.sh, validate.sh, guard-plugin-i18n, shellcheck, check-version-bump.test.sh all pass.
+Merged origin/main (catalog tools, 2.5.0). Settings proposals now go through the same per-turn collector as catalog proposals, so core's ceiling of 3 open proposals covers both tool sets and one confirm-card path draws them. Both write tools only call plugin.ActionPropose; nothing applies without Confirm. Version bumped to 2.6.0.

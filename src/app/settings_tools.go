@@ -38,19 +38,7 @@ const settingsGuidance = " You can also explain this till's settings: call setti
 	"For a setting that is not writable (tax, payments, fiscal, users, updates, AI, anything " +
 	"else) never try to change it: explain the steps and give its link so the user can change it themselves."
 
-// proposals collects the confirm cards of this event. A WASM instance runs
-// one event at a time, so a package variable is safe; handleAskJob drains it.
-var proposals []string
-
-func resetProposals() { proposals = nil }
-
-func takeProposals() []string {
-	p := proposals
-	proposals = nil
-	return p
-}
-
-func settingsTools() []ai.AskTool {
+func settingsTools(c *collector) []ai.AskTool {
 	return []ai.AskTool{
 		{
 			Name: "settings_describe",
@@ -73,18 +61,18 @@ func settingsTools() []ai.AskTool {
 				},
 				"required": []string{"key", "value"},
 			},
-			Run: settingsPropose,
+			Run: func(args map[string]any) (any, error) { return settingsPropose(c, args) },
 		},
 	}
 }
 
-func settingsPropose(args map[string]any) (any, error) {
+func settingsPropose(c *collector, args map[string]any) (any, error) {
 	k, _ := args["key"].(string)
 	v, _ := args["value"].(string)
 	if k == "" || utf8.RuneCountInString(k) > settingKeyMax || (v != "on" && v != "off") {
 		return nil, fmt.Errorf("settings_propose needs a key and a value of on or off")
 	}
-	if len(proposals) >= maxProposalsPerTurn {
+	if len(c.proposals) >= maxProposalsPerTurn {
 		return map[string]any{"status": "refused", "reason": "too_many_changes_at_once", "hint": "ask the user to confirm the open changes first"}, nil
 	}
 	id, err := plugin.ActionPropose(settingsSetAction, map[string]any{
@@ -100,6 +88,6 @@ func settingsPropose(args map[string]any) (any, error) {
 	case err != nil:
 		return nil, err
 	}
-	proposals = append(proposals, id)
+	c.proposals = append(c.proposals, id)
 	return map[string]any{"status": "awaiting_confirmation", "note": "the user must press Confirm on the card shown below your answer; do not say it is done"}, nil
 }

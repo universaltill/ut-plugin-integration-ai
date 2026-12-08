@@ -93,7 +93,11 @@ func viewTool(view string, args map[string]int) (any, error) {
 // red-line: identity-free aggregates only — no customer data, and the
 // audit view returns counts, not payloads. Names, descriptions and
 // parameter schemas are core's.
-func askTools() []ai.AskTool {
+func askTools() []ai.AskTool { return askToolsWith(&collector{}) }
+
+// askToolsWith is askTools plus the catalog tools (ut-docs#4128), which
+// record what they found and proposed in c.
+func askToolsWith(c *collector) []ai.AskTool {
 	days := map[string]any{
 		"type": "object",
 		"properties": map[string]any{
@@ -148,7 +152,7 @@ func askTools() []ai.AskTool {
 			},
 		},
 	}
-	return append(tools, settingsTools()...)
+	return append(append(tools, catalogTools(c)...), settingsTools(c)...)
 }
 
 // uiPayload is ui.view.ask / ui.action.ask / the job's payload.
@@ -242,10 +246,10 @@ func handleAskJob(e plugin.Event) (any, error) {
 		return askPanel(q, notice("error", "integration_ai.ask.question_invalid")), nil
 	}
 	progress(10, "integration_ai.ask.thinking")
-	resetProposals()
+	found := &collector{}
 	shop := shopContext()
 	shop.Extra = settingsGuidance
-	answer, err := svc.Ask(q, shop, askTools())
+	answer, err := svc.Ask(q, shop, askToolsWith(found))
 	if err != nil {
 		plugin.Logf("ai ask failed (%s): %v", ai.Kind(err), err)
 		k := failureKey(svc, err)
@@ -258,13 +262,8 @@ func handleAskJob(e plugin.Event) (any, error) {
 	for _, c := range chunks(truncate(strings.TrimSpace(answer), maxAnswerBytes), maxLiteralBytes) {
 		rest = append(rest, text(literal(c)))
 	}
-	// Each proposal is drawn by the till as its own confirm card (it words
-	// the card; this plugin only names the proposal id).
-	if ids := takeProposals(); len(ids) > 0 {
-		rest = append(rest, text(key("integration_ai.ask.confirm_hint")))
-		for _, id := range ids {
-			rest = append(rest, component{"type": "confirm", "proposal": id})
-		}
-	}
+	// What the catalog tools found and proposed: core draws the thumbnails,
+	// links and confirm cards from ids (ut-docs#4128).
+	rest = append(rest, found.components()...)
 	return askPanel(q, rest...), nil
 }

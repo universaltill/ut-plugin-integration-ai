@@ -14,9 +14,9 @@ import (
 // (action_propose settings.set.v1) in the Ask loop. The change only becomes a
 // proposal; the till draws the confirm card in its own words.
 
-func toolByName(t *testing.T, name string) func(map[string]any) (any, error) {
+func settingsToolByName(t *testing.T, c *collector, name string) func(map[string]any) (any, error) {
 	t.Helper()
-	for _, tl := range askTools() {
+	for _, tl := range askToolsWith(c) {
 		if tl.Name == name {
 			return tl.Run
 		}
@@ -27,12 +27,13 @@ func toolByName(t *testing.T, name string) func(map[string]any) (any, error) {
 
 func TestSettingsDescribe_ReadsTheView_4129(t *testing.T) {
 	h := newHost(t, ollamaSettings())
+	c := &collector{}
 	var got string
 	h.Views = func(name string, args json.RawMessage) (json.RawMessage, error) {
 		got = name + string(args)
 		return json.RawMessage(`[{"key":"pos.allow_negative_inventory","link":"/settings#settings-stock-tracking","label":"Sell items without tracking stock","kind":"bool","writable":true,"value":"off"}]`), nil
 	}
-	out, err := toolByName(t, "settings_describe")(nil)
+	out, err := settingsToolByName(t, c, "settings_describe")(nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,8 +53,8 @@ func TestSettingsPropose_CallsActionPropose_4129(t *testing.T) {
 		name, args = n, a
 		return "0123456789abcdef0123456789abcdef", nil
 	}
-	resetProposals()
-	out, err := toolByName(t, "settings_propose")(map[string]any{"key": "pos.allow_negative_inventory", "value": "on"})
+	c := &collector{}
+	out, err := settingsToolByName(t, c, "settings_propose")(map[string]any{"key": "pos.allow_negative_inventory", "value": "on"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +65,7 @@ func TestSettingsPropose_CallsActionPropose_4129(t *testing.T) {
 	if !strings.Contains(string(b), "awaiting_confirmation") || strings.Contains(string(b), "applied") {
 		t.Fatalf("the model must be told the change awaits the operator: %s", b)
 	}
-	if got := takeProposals(); len(got) != 1 || got[0] != "0123456789abcdef0123456789abcdef" {
+	if got := c.proposals; len(got) != 1 || got[0] != "0123456789abcdef0123456789abcdef" {
 		t.Fatalf("collected proposals = %v", got)
 	}
 }
@@ -79,8 +80,8 @@ func TestSettingsPropose_RefusalsAreResultsNotProposals_4129(t *testing.T) {
 		calls++
 		return "", plugin.ErrInvalid
 	}
-	resetProposals()
-	run := toolByName(t, "settings_propose")
+	c := &collector{}
+	run := settingsToolByName(t, c, "settings_propose")
 	for _, a := range []map[string]any{
 		nil, {"key": "", "value": "on"}, {"key": "x", "value": "maybe"}, {"key": 5.0, "value": "on"}, {"key": strings.Repeat("a", 65), "value": "on"},
 	} {
@@ -105,7 +106,7 @@ func TestSettingsPropose_RefusalsAreResultsNotProposals_4129(t *testing.T) {
 	if !strings.Contains(string(b), "not_permitted") {
 		t.Fatalf("denied result = %s", b)
 	}
-	if len(takeProposals()) != 0 {
+	if len(c.proposals) != 0 {
 		t.Fatal("a refusal left a proposal")
 	}
 }
@@ -138,9 +139,6 @@ func TestAskJob_DrawsConfirmCards_4129(t *testing.T) {
 	cf := ofType(cs, "confirm")
 	if len(cf) != 1 || cf[0]["proposal"] != "0123456789abcdef0123456789abcdef" {
 		t.Fatalf("confirm components = %v", cf)
-	}
-	if got := takeProposals(); len(got) != 0 {
-		t.Fatalf("collector not drained: %v", got)
 	}
 }
 

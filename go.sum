@@ -2,3 +2,5 @@ github.com/universaltill/universal-till/sdk/plugin v1.0.1-0.20261009204745-9b625
 github.com/universaltill/universal-till/sdk/plugin v1.0.1-0.20261009204745-9b625c121be9/go.mod h1:uloqSlLnxVF0SpSiKFKezpBm9CXLcd0MY1jHeeb3A1o=
 github.com/universaltill/universal-till/sdk/plugin v1.1.1-0.20261031152217-b6610b357980 h1:VvLVk0YkDvWW/GAqiFq1yYVamSaKCbWXKSEknJSzCko=
 github.com/universaltill/universal-till/sdk/plugin v1.1.1-0.20261031152217-b6610b357980/go.mod h1:uloqSlLnxVF0SpSiKFKezpBm9CXLcd0MY1jHeeb3A1o=
+github.com/universaltill/universal-till/sdk/plugin v1.1.0 h1:AcLeog4KCPU4aorzQsbDo4lmEFmF5VLRzwbc58Khs9M=
+github.com/universaltill/universal-till/sdk/plugin v1.1.0/go.mod h1:uloqSlLnxVF0SpSiKFKezpBm9CXLcd0MY1jHeeb3A1o=
