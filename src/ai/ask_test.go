@@ -175,6 +175,10 @@ func TestCanAsk(t *testing.T) {
 // has one since ut-docs#2835; the guard stays for future adapters).
 type identifyOnly struct{}
 
+func (identifyOnly) spec() adapterSpec {
+	return adapterSpec{caps: []Capability{CapabilityIdentify}}
+}
+
 func (identifyOnly) identify([]byte, string, []CatalogItem, []RefImage) (*IdentifyResult, error) {
 	return &IdentifyResult{}, nil
 }

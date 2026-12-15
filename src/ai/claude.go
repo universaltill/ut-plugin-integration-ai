@@ -34,7 +34,9 @@ func newClaudeProvider(apiKey, model string) *claudeProvider {
 	return &claudeProvider{apiKey: apiKey, model: model}
 }
 
-func (p *claudeProvider) usesRefs() {}
+func (*claudeProvider) spec() adapterSpec {
+	return adapterSpec{caps: []Capability{CapabilityIdentify, CapabilityAsk}, hosted: true, refImages: true}
+}
 
 var ephemeral = map[string]any{"type": "ephemeral"}
 

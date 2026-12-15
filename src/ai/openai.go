@@ -27,7 +27,9 @@ func newOpenAIProvider(apiKey, visionModel, askModel string) *openaiProvider {
 	return &openaiProvider{apiKey: apiKey, visionModel: visionModel, askModel: askModel, baseURL: openaiBaseURL, name: "openai"}
 }
 
-func (p *openaiProvider) usesRefs() {}
+func (*openaiProvider) spec() adapterSpec {
+	return adapterSpec{caps: []Capability{CapabilityIdentify, CapabilityAsk}, hosted: true, refImages: true}
+}
 
 // openAIToolCall is OpenAI's real wire shape for a requested tool call.
 // LOAD-BEARING DETAIL: Arguments is a JSON-encoded STRING, not an object

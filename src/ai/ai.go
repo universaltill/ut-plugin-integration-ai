@@ -83,29 +83,32 @@ type IdentifyResult struct {
 	SuggestedName string      `json:"suggested_name"`
 }
 
-// provider is one model backend. Implementations return an error rather
-// than block the caller; the job deadline (manifest limits.long_call_s)
-// bounds an in-flight request.
+// provider is one model backend. The declaration is mandatory: spec() says
+// which capabilities the adapter serves, whether it is hosted and whether
+// identify sends reference photos (ut-docs#3108, ADR-0126 §6). The methods
+// behind a capability (identifier, asker) are dispatch only; a drift test
+// fails if a declaration and the methods disagree. Implementations return an
+// error rather than block the caller; the job deadline (manifest
+// limits.long_call_s) bounds an in-flight request.
 type provider interface {
+	spec() adapterSpec
+}
+
+// identifier is the method behind CapabilityIdentify.
+type identifier interface {
 	identify(photo []byte, photoMediaType string, items []CatalogItem, refs []RefImage) (*IdentifyResult, error)
 }
 
-// refUser marks a provider that sends reference images (claude, openai).
-// Ollama deliberately does not (see ollamaProvider), so the plugin skips
-// item_image_open entirely for it.
-type refUser interface{ usesRefs() }
-
 // Service is the AI facade. A nil or disabled Service is safe to call
-// Enabled() on.
+// Enabled, Can, CanAsk, Hosted and UsesReferenceImages on (all false).
 type Service struct {
 	p       provider
 	enabled bool
-	hosted  bool // claude/openai: a vendor's servers, not the shop's own
 }
 
 // Hosted reports whether the provider is a vendor's hosted API (claude,
 // openai) rather than a server the shop runs (ollama, openai_compatible).
-func (s *Service) Hosted() bool { return s != nil && s.hosted }
+func (s *Service) Hosted() bool { return s.Enabled() && s.p != nil && s.p.spec().hosted }
 
 // New builds the Service for cfg; a provider without its endpoint or key is
 // disabled, never silently another provider.
@@ -120,7 +123,7 @@ func New(cfg Config) *Service {
 		if cfg.APIKey == "" {
 			return &Service{}
 		}
-		return &Service{p: newClaudeProvider(cfg.APIKey, cfg.Model), enabled: true, hosted: true}
+		return &Service{p: newClaudeProvider(cfg.APIKey, cfg.Model), enabled: true}
 	case "openai":
 		if cfg.APIKey == "" {
 			return &Service{}
@@ -133,7 +136,7 @@ func New(cfg Config) *Service {
 		if askModel == "" {
 			askModel = DefaultOpenAIModel
 		}
-		return &Service{p: newOpenAIProvider(cfg.APIKey, visionModel, askModel), enabled: true, hosted: true}
+		return &Service{p: newOpenAIProvider(cfg.APIKey, visionModel, askModel), enabled: true}
 	case "openai_compatible":
 		if cfg.Endpoint == "" {
 			return &Service{}
@@ -150,11 +153,7 @@ func (s *Service) Enabled() bool { return s != nil && s.enabled }
 // UsesReferenceImages reports whether Identify sends reference photos, so
 // the caller loads them only when they are used.
 func (s *Service) UsesReferenceImages() bool {
-	if !s.Enabled() {
-		return false
-	}
-	_, ok := s.p.(refUser)
-	return ok
+	return s.Can(CapabilityIdentify) && s.p.spec().refImages
 }
 
 // Core bounded identify at 90 s with a context deadline. The plugin cannot
@@ -211,10 +210,17 @@ func (s *Service) Identify(photo []byte, photoMediaType string, items []CatalogI
 	if !s.Enabled() {
 		return nil, fmt.Errorf("ai disabled")
 	}
+	if !s.Can(CapabilityIdentify) {
+		return nil, fmt.Errorf("identify not supported by this ai provider")
+	}
 	if len(photo) == 0 {
 		return nil, fmt.Errorf("photo required")
 	}
-	out, err := s.p.identify(photo, photoMediaType, items, refs)
+	id, ok := s.p.(identifier)
+	if !ok {
+		return nil, fmt.Errorf("identify not supported by this ai provider")
+	}
+	out, err := id.identify(photo, photoMediaType, items, refs)
 	if err != nil {
 		return nil, err
 	}
