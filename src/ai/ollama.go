@@ -28,6 +28,10 @@ func newOllamaProvider(endpoint, model, askModel string) *ollamaProvider {
 	}
 }
 
+func (*ollamaProvider) spec() adapterSpec {
+	return adapterSpec{caps: []Capability{CapabilityIdentify, CapabilityAsk}}
+}
+
 func (p *ollamaProvider) identify(photo []byte, _ string, items []CatalogItem, _ []RefImage) (*IdentifyResult, error) {
 	prompt, err := identifyPrompt(items)
 	if err != nil {

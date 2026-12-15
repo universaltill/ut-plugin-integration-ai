@@ -36,11 +36,7 @@ type asker interface {
 
 // CanAsk reports whether the configured backend supports the tool-use loop.
 func (s *Service) CanAsk() bool {
-	if !s.Enabled() {
-		return false
-	}
-	_, ok := s.p.(asker)
-	return ok
+	return s.Can(CapabilityAsk)
 }
 
 // askTimeout is core's ask budget (several tool rounds on modest hardware).
@@ -77,12 +73,15 @@ func (s *Service) Ask(question string, shop ShopContext, tools []AskTool) (strin
 	if !s.Enabled() {
 		return "", fmt.Errorf("ai disabled")
 	}
-	a, ok := s.p.(asker)
-	if !ok {
+	if !s.Can(CapabilityAsk) {
 		return "", fmt.Errorf("ask not supported by this ai provider")
 	}
 	if question == "" {
 		return "", fmt.Errorf("question required")
+	}
+	a, ok := s.p.(asker)
+	if !ok {
+		return "", fmt.Errorf("ask not supported by this ai provider")
 	}
 	return a.ask(askSystemPrompt(shop), question, tools, now().Add(askTimeout))
 }

@@ -16,7 +16,7 @@ import (
 // Like ollamaProvider it sends no reference images: the small local models
 // this targets lose accuracy when dozens of images share one request. It
 // deliberately does not embed *openaiProvider, so it does not pick up
-// openaiProvider's usesRefs marker.
+// openaiProvider's declaration (hosted, reference images).
 type compatProvider struct {
 	inner *openaiProvider
 }
@@ -29,6 +29,10 @@ func newCompatProvider(endpoint, apiKey, visionModel, askModel string) *compatPr
 		baseURL:     compatBaseURL(endpoint),
 		name:        "openai_compatible",
 	}}
+}
+
+func (*compatProvider) spec() adapterSpec {
+	return adapterSpec{caps: []Capability{CapabilityIdentify, CapabilityAsk}}
 }
 
 // compatBaseURL is the endpoint with a trailing slash dropped and, when it

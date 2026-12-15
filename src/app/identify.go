@@ -66,7 +66,7 @@ func handleIdentify(e plugin.Event) (any, error) {
 		return nil, err
 	}
 	svc := service()
-	if !svc.Enabled() {
+	if !svc.Can(ai.CapabilityIdentify) {
 		return document(notice("warn", "integration_ai.identify.not_configured")), nil
 	}
 
